@@ -1,0 +1,281 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body, .root { position: relative; min-height: 100vh; }
+  canvas#bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  .wrap { position: relative; z-index: 1; padding: 2rem 1.5rem 1.5rem; max-width: 680px; font-family: var(--font-sans); }
+  .app-title { font-size: 22px; font-weight: 500; color: var(--text-primary); margin-bottom: 2px; }
+  .app-subtitle { font-size: 13px; color: var(--text-muted); margin-bottom: 1.5rem; }
+  .scales { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 2rem; }
+  .scale-card {
+    background: var(--surface-2);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1rem 1rem;
+    transition: border-color 0.15s;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .scale-card:hover { border-color: var(--border-strong); }
+  .scale-card.active { border: 2px solid var(--border-accent); }
+  .scale-label { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px; }
+  .scale-symbol { font-size: 28px; font-weight: 500; color: var(--text-primary); margin-bottom: 10px; line-height: 1; }
+  .scale-card.active .scale-symbol { color: var(--text-accent); }
+  .scale-input { width: 100%; background: var(--surface-1); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 8px 10px; font-size: 15px; font-family: var(--font-mono); color: var(--text-primary); font-weight: 500; outline: none; transition: border-color 0.15s; }
+  .scale-input:focus { border-color: var(--border-accent); box-shadow: 0 0 0 3px var(--bg-accent); }
+  .scale-name { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
+  .accent-bar { position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 12px 12px 0 0; background: var(--border); transition: background 0.2s; }
+  .scale-card.active .accent-bar { background: var(--fill-accent); }
+  .divider { border: none; border-top: 0.5px solid var(--border); margin: 1.5rem 0; }
+  .ref-title { font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .ref-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ref-row { background: var(--surface-1); border-radius: var(--radius); border: 0.5px solid var(--border); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; transition: border-color 0.15s, background 0.1s; }
+  .ref-row:hover { border-color: var(--border-strong); background: var(--surface-2); }
+  .ref-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .ref-event { font-size: 12px; color: var(--text-secondary); flex: 1; }
+  .ref-vals { font-size: 11px; font-family: var(--font-mono); color: var(--text-muted); text-align: right; white-space: nowrap; }
+  .formula-strip { margin-top: 1.5rem; padding: 10px 14px; background: var(--surface-1); border-radius: var(--radius); border: 0.5px solid var(--border); display: flex; gap: 20px; flex-wrap: wrap; }
+  .formula-item { font-size: 11px; font-family: var(--font-mono); color: var(--text-muted); }
+  .formula-item strong { color: var(--text-secondary); font-weight: 500; }
+  .thermometer-visual { display: flex; align-items: center; justify-content: center; gap: 24px; margin-bottom: 2rem; padding: 1rem 0; }
+  .thermo-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .thermo-bar-wrap { width: 20px; height: 120px; background: var(--surface-1); border: 0.5px solid var(--border); border-radius: 10px; position: relative; overflow: hidden; }
+  .thermo-fill { position: absolute; bottom: 0; left: 0; right: 0; border-radius: 10px; transition: height 0.4s ease; }
+  .thermo-val { font-size: 11px; font-family: var(--font-mono); color: var(--text-secondary); font-weight: 500; }
+  .thermo-unit { font-size: 10px; color: var(--text-muted); }
+  .credit-bar {
+    margin-top: 2rem;
+    padding: 10px 14px;
+    background: var(--surface-1);
+    border-radius: var(--radius);
+    border: 0.5px solid var(--border-success);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .credit-left { font-size: 12px; color: var(--text-secondary); }
+  .credit-left strong { color: var(--text-success); font-weight: 500; }
+  .credit-right { font-size: 11px; color: var(--text-muted); font-style: italic; }
+</style>
+
+<canvas id="bg"></canvas>
+
+<div class="wrap">
+  <h2 class="sr-only">Temperaturas Conversor — aplicativo de conversión entre Celsius, Fahrenheit y Kelvin</h2>
+  <div class="app-title">Temperaturas Conversor</div>
+  <div class="app-subtitle">Edita cualquier campo — los demás se actualizan automáticamente.</div>
+
+  <div class="thermometer-visual">
+    <div class="thermo-col">
+      <div class="thermo-bar-wrap"><div class="thermo-fill" id="bar-c" style="height:50%"></div></div>
+      <div class="thermo-val" id="tv-c">0</div>
+      <div class="thermo-unit">°C</div>
+    </div>
+    <div class="thermo-col">
+      <div class="thermo-bar-wrap"><div class="thermo-fill" id="bar-f" style="height:50%"></div></div>
+      <div class="thermo-val" id="tv-f">32</div>
+      <div class="thermo-unit">°F</div>
+    </div>
+    <div class="thermo-col">
+      <div class="thermo-bar-wrap"><div class="thermo-fill" id="bar-k" style="height:50%"></div></div>
+      <div class="thermo-val" id="tv-k">273</div>
+      <div class="thermo-unit">K</div>
+    </div>
+  </div>
+
+  <div class="scales">
+    <div class="scale-card active" id="card-c" onclick="focusInput('c')">
+      <div class="accent-bar"></div>
+      <div class="scale-label">Celsius</div>
+      <div class="scale-symbol">°C</div>
+      <input class="scale-input" type="number" id="inp-c" value="0" step="0.01" oninput="convert('c')" onfocus="focusCard('c')">
+      <div class="scale-name">Anders Celsius, 1742</div>
+    </div>
+    <div class="scale-card" id="card-f" onclick="focusInput('f')">
+      <div class="accent-bar"></div>
+      <div class="scale-label">Fahrenheit</div>
+      <div class="scale-symbol">°F</div>
+      <input class="scale-input" type="number" id="inp-f" value="32" step="0.01" oninput="convert('f')" onfocus="focusCard('f')">
+      <div class="scale-name">Daniel Fahrenheit, 1724</div>
+    </div>
+    <div class="scale-card" id="card-k" onclick="focusInput('k')">
+      <div class="accent-bar"></div>
+      <div class="scale-label">Kelvin</div>
+      <div class="scale-symbol">K</div>
+      <input class="scale-input" type="number" id="inp-k" value="273.15" step="0.01" oninput="convert('k')" onfocus="focusCard('k')">
+      <div class="scale-name">William Thomson, 1848</div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <div class="ref-title">Referencias rápidas — haz clic para cargar</div>
+  <div class="ref-grid">
+    <div class="ref-row" onclick="loadRef(-273.15,'c')">
+      <div class="ref-dot" style="background:#1D9E75"></div>
+      <div class="ref-event">Cero absoluto</div>
+      <div class="ref-vals">−273.15 °C · 0 K</div>
+    </div>
+    <div class="ref-row" onclick="loadRef(0,'c')">
+      <div class="ref-dot" style="background:#378ADD"></div>
+      <div class="ref-event">Punto de congelación del agua</div>
+      <div class="ref-vals">0 °C · 32 °F</div>
+    </div>
+    <div class="ref-row" onclick="loadRef(100,'c')">
+      <div class="ref-dot" style="background:#D4537E"></div>
+      <div class="ref-event">Punto de ebullición del agua</div>
+      <div class="ref-vals">100 °C · 212 °F</div>
+    </div>
+    <div class="ref-row" onclick="loadRef(37,'c')">
+      <div class="ref-dot" style="background:#EF9F27"></div>
+      <div class="ref-event">Temperatura corporal humana</div>
+      <div class="ref-vals">37 °C · 98.6 °F</div>
+    </div>
+    <div class="ref-row" onclick="loadRef(20,'c')">
+      <div class="ref-dot" style="background:#639922"></div>
+      <div class="ref-event">Temperatura ambiente estándar</div>
+      <div class="ref-vals">20 °C · 68 °F</div>
+    </div>
+    <div class="ref-row" onclick="loadRef(5778,'k')">
+      <div class="ref-dot" style="background:#EF9F27"></div>
+      <div class="ref-event">Superficie del Sol</div>
+      <div class="ref-vals">5778 K · 5505 °C</div>
+    </div>
+  </div>
+
+  <div class="formula-strip">
+    <div class="formula-item"><strong>°F → °C:</strong> (°F − 32) × 5/9</div>
+    <div class="formula-item"><strong>°C → °F:</strong> (°C × 9/5) + 32</div>
+    <div class="formula-item"><strong>K → °C:</strong> K − 273.15</div>
+    <div class="formula-item"><strong>°C → K:</strong> °C + 273.15</div>
+  </div>
+
+  <div class="credit-bar">
+    <div class="credit-left">Creado por <strong>Cristina López</strong> · asistido por <strong>Claude IA</strong></div>
+    <div class="credit-right">Temperaturas Conversor v1.0</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('bg');
+const ctx = canvas.getContext('2d');
+
+let W, H, shapes = [];
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+
+function randBetween(a, b) { return a + Math.random() * (b - a); }
+
+function makeShape() {
+  const type = Math.random() < 0.5 ? 'circle' : 'hex';
+  const size = randBetween(18, 70);
+  const alpha = randBetween(0.04, 0.13);
+  const greenShade = `rgba(${Math.floor(randBetween(10,80))}, ${Math.floor(randBetween(140,220))}, ${Math.floor(randBetween(60,120))}, ${alpha})`;
+  return {
+    type,
+    x: randBetween(0, W),
+    y: randBetween(0, H),
+    size,
+    color: greenShade,
+    vx: randBetween(-0.35, 0.35),
+    vy: randBetween(-0.35, 0.35),
+    rot: randBetween(0, Math.PI * 2),
+    vrot: randBetween(-0.005, 0.005),
+  };
+}
+
+function initShapes() {
+  shapes = [];
+  for (let i = 0; i < 38; i++) shapes.push(makeShape());
+}
+
+function drawHex(x, y, r, rot) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const angle = rot + (Math.PI / 3) * i;
+    const px = x + r * Math.cos(angle);
+    const py = y + r * Math.sin(angle);
+    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+function tick() {
+  ctx.clearRect(0, 0, W, H);
+  for (const s of shapes) {
+    s.x += s.vx;
+    s.y += s.vy;
+    s.rot += s.vrot;
+    if (s.x < -s.size * 2) s.x = W + s.size;
+    if (s.x > W + s.size * 2) s.x = -s.size;
+    if (s.y < -s.size * 2) s.y = H + s.size;
+    if (s.y > H + s.size * 2) s.y = -s.size;
+    ctx.fillStyle = s.color;
+    ctx.strokeStyle = s.color.replace(/[\d.]+\)$/, '0.18)');
+    ctx.lineWidth = 1.2;
+    if (s.type === 'circle') {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      drawHex(s.x, s.y, s.size, s.rot);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+resize();
+initShapes();
+tick();
+window.addEventListener('resize', () => { resize(); initShapes(); });
+
+function focusCard(unit) {
+  ['c','f','k'].forEach(u => document.getElementById('card-'+u).classList.toggle('active', u===unit));
+}
+function focusInput(unit) { document.getElementById('inp-'+unit).focus(); focusCard(unit); }
+function round(v, dp=4) { return Math.round(v * Math.pow(10,dp)) / Math.pow(10,dp); }
+
+function convert(from) {
+  const raw = parseFloat(document.getElementById('inp-'+from).value);
+  if (isNaN(raw)) return;
+  let c, f, k;
+  if (from==='c') { c=raw; f=round(c*9/5+32); k=round(c+273.15); }
+  else if (from==='f') { f=raw; c=round((f-32)*5/9); k=round(c+273.15); }
+  else { k=raw; c=round(k-273.15); f=round(c*9/5+32); }
+  if (from!=='c') document.getElementById('inp-c').value=c;
+  if (from!=='f') document.getElementById('inp-f').value=f;
+  if (from!=='k') document.getElementById('inp-k').value=k;
+  updateVisuals(c,f,k);
+}
+
+function updateVisuals(c,f,k) {
+  const pct=(v,mn,mx)=>Math.max(4,Math.min(96,((v-mn)/(mx-mn))*100));
+  const pc=pct(c,-273.15,6000), pf=pct(f,-459.67,10832), pk=pct(k,0,6273.15);
+  document.getElementById('bar-c').style.height=pc+'%';
+  document.getElementById('bar-f').style.height=pf+'%';
+  document.getElementById('bar-k').style.height=pk+'%';
+  document.getElementById('tv-c').textContent=c;
+  document.getElementById('tv-f').textContent=f;
+  document.getElementById('tv-k').textContent=k;
+  const hue=Math.max(0,Math.min(240,240-(c+30)*1.5));
+  const col=`hsl(${hue},70%,50%)`;
+  ['bar-c','bar-f','bar-k'].forEach(id=>document.getElementById(id).style.background=col);
+}
+
+function loadRef(val,unit) {
+  document.getElementById('inp-'+unit).value=val;
+  focusCard(unit);
+  convert(unit);
+}
+
+updateVisuals(0,32,273.15);
+</script>
